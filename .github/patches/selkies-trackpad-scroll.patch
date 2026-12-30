@@ -1,11 +1,11 @@
-diff --git a/addons/selkies-web-core/lib/input.js b/addons/selkies-web-core/lib/input.js
+diff --git a/web/selkies-web-core/lib/input.ts b/web/selkies-web-core/lib/input.ts
 index 523b74c..56e9971 100644
---- a/addons/selkies-web-core/lib/input.js
-+++ b/addons/selkies-web-core/lib/input.js
-@@ -167,0 +168 @@ const FINGER_SCROLL_END_MS = 200;
+--- a/web/selkies-web-core/lib/input.ts
++++ b/web/selkies-web-core/lib/input.ts
+@@ -427,0 +428 @@ const FINGER_SCROLL_END_MS = 200;
 +const FINGER_SCROLL_SENSITIVITY = 0.5;
-@@ -4953,2 +4954,2 @@ export class Input {
--        const dx = event.deltaX * scale.x;
--        const dy = event.deltaY * scale.y;
-+        const dx = event.deltaX * scale.x * FINGER_SCROLL_SENSITIVITY;
-+        const dy = event.deltaY * scale.y * FINGER_SCROLL_SENSITIVITY;
+@@ -6311,2 +6312,2 @@ export class Input {
+-        const dx = event.deltaX * scale.x * axis;
+-        const dy = event.deltaY * scale.y * axis;
++        const dx = event.deltaX * scale.x * axis * FINGER_SCROLL_SENSITIVITY;
++        const dy = event.deltaY * scale.y * axis * FINGER_SCROLL_SENSITIVITY;
