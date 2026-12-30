@@ -21,9 +21,10 @@ RUN cd /src/web/selkies-web-core \
     && npm install \
     && npm run build --ignore-scripts
 
+# gendb.ts を実行（TypeScriptファイルなので --experimental-strip-types を使用）
 RUN --mount=type=secret,id=github_token,target=/run/secrets/github_token,required=false \
     cd /src/web/selkies-web-core \
-    && node gendb.js
+    && node --experimental-strip-types gendb.ts
 
 RUN cd /src/web/selkies-dashboard \
     && npm install \
