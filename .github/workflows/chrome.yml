@@ -2,6 +2,8 @@ name: Chrome
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 */6 * * *'  # 毎時0分、6時間ごと (UTC: 0:00, 6:00, 12:00, 18:00)
 
 concurrency:
   group: chrome-desktop-session
