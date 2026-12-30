@@ -87,16 +87,76 @@ jobs:
             -e PUID="$(id -u)" \
             -e PGID="$(id -g)" \
             -e SELKIES_UI_TITLE="ホーム - Classroom" \
-            -e CHROME_CLI="--start-maximized --no-first-run --no-default-browser-check" \
+            -e CHROME_CLI="https://duckduckgo.com/" \
             local/chrome-touchpad-scroll
 
-      - name: Desktop URL https://<random-subdomain>.trycloudflare.com / Save profile and stop by opening http://127.0.0.1/
+      - name: Wait for selkies server & Start cloudflared tunnel
         run: |
+          # cloudflared インストール
           wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
           sudo dpkg -i cloudflared-linux-amd64.deb >/dev/null 2>&1
+
+          # 停止用エンドポイント（ポート80）
           echo "<?php passthru('pkill cloudflared');" > index.php
           sudo nohup php -S 0.0.0.0:80 2>/dev/null &
-          cloudflared tunnel --url http://localhost:3000
+
+          # selkies がポート 3000 で listen するまで待機（最大60秒）
+          echo "=== Waiting for selkies on port 3000 ==="
+          for i in {1..20}; do
+            if curl -sf http://localhost:3000 >/dev/null 2>&1; then
+              echo "✓ selkies is responding on port 3000"
+              break
+            fi
+            echo "  waiting for selkies... ($i/20)"
+            sleep 3
+          done
+
+          # ポート確認
+          echo "=== Port 3000 status ==="
+          ss -tlnp | grep :3000 || echo "⚠ Port 3000 NOT listening"
+
+          # curl テスト
+          echo "=== curl test ==="
+          curl -v http://localhost:3000 2>&1 | head -20 || true
+
+          # Docker ログ確認
+          echo "=== Docker logs (last 50 lines) ==="
+          docker logs chrome --tail 50
+
+          # cloudflared 起動
+          echo "=== Starting cloudflared tunnel ==="
+          cloudflared tunnel --url http://localhost:3000 --no-autoupdate 2>&1 | tee cloudflared.log &
+          CLOUDFLARED_PID=$!
+
+          # URL取得（最大60秒待機）
+          echo "=== Waiting for tunnel URL ==="
+          for i in {1..30}; do
+            URL=$(grep -o 'https://[a-zA-Z0-9-]*\.trycloudflare\.com' cloudflared.log | head -1)
+            [ -n "$URL" ] && echo "TUNNEL_URL=$URL" >> $GITHUB_OUTPUT && echo "Tunnel URL: $URL" && break
+            echo "  waiting for URL... ($i/30)"
+            sleep 2
+          done
+
+          # DNS伝播待ち＆接続テスト（最大60秒）
+          if [ -n "$URL" ]; then
+            echo "=== Waiting for DNS propagation & connectivity ==="
+            for i in {1..15}; do
+              if curl -sfI "$URL" >/dev/null 2>&1; then
+                echo "✓ Tunnel is ready and reachable!"
+                break
+              fi
+              echo "  waiting for DNS/connectivity... ($i/15)"
+              sleep 4
+            done
+          fi
+
+          # cloudflared ログ全出力
+          echo "=== cloudflared log ==="
+          cat cloudflared.log
+
+          # プロセス生存確認
+          sleep 3
+          kill -0 $CLOUDFLARED_PID 2>/dev/null && echo "cloudflared: alive" || echo "cloudflared: DIED"
 
       - name: Save Chrome profile
         if: always() && steps.start-chrome.outcome == 'success'
