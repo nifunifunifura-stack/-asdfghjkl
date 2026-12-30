@@ -13,11 +13,11 @@ RUN apt-get update \
 RUN git clone --depth 1 --branch "${SELKIES_RELEASE}" \
     https://github.com/selkies-project/selkies.git /src
 
-COPY .github/patches/selkies-trackpad-scroll.patch /tmp/selkies-trackpad-scroll.patch
-
-RUN cd /src \
-    && git apply --unidiff-zero /tmp/selkies-trackpad-scroll.patch \
-    && cd web/selkies-web-core \
+# タッチパッドスクロール感度を 0.5 倍に調整（sed で直接書き換え）
+RUN cd /src/web/selkies-web-core \
+    && sed -i '/const FINGER_SCROLL_END_MS = 200;/a const FINGER_SCROLL_SENSITIVITY = 0.5;' lib/input.ts \
+    && sed -i 's/const dx = event.deltaX \* scale.x \* axis;/const dx = event.deltaX * scale.x * axis * FINGER_SCROLL_SENSITIVITY;/' lib/input.ts \
+    && sed -i 's/const dy = event.deltaY \* scale.y \* axis;/const dy = event.deltaY * scale.y * axis * FINGER_SCROLL_SENSITIVITY;/' lib/input.ts \
     && npm install \
     && npm run build --ignore-scripts
 
