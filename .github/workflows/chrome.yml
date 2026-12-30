@@ -87,7 +87,7 @@ jobs:
             -e PUID="$(id -u)" \
             -e PGID="$(id -g)" \
             -e SELKIES_UI_TITLE="ホーム - Classroom" \
-            -e CHROME_CLI=https://duckduckgo.com/ \
+            -e CHROME_CLI="--start-maximized --no-first-run --no-default-browser-check" \
             local/chrome-touchpad-scroll
 
       - name: Desktop URL https://<random-subdomain>.trycloudflare.com / Save profile and stop by opening http://127.0.0.1/
