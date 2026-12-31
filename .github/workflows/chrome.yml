@@ -131,22 +131,36 @@ jobs:
             echo "停止するときは、ランナー上で http://127.0.0.1/ を開くか、実行をキャンセルしてください（プロファイルは自動保存されます）。"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          # DNS伝播待ち＆接続テスト（最大60秒、HTTP応答があれば可）
+          # DNS伝播待ち＆接続テスト（最大約2分）
+          # -4: ランナーから trycloudflare へのIPv6接続がハングし code=000 になることがあるためIPv4強制
+          # 530: Cloudflare edgeにcloudflaredがまだ繋がっていない応答なので到達扱いにしない
           echo "=== Waiting for DNS propagation & connectivity ==="
           tunnel_ready=0
-          for i in $(seq 1 15); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$URL" || true)
+          for i in $(seq 1 20); do
+            kill -0 "$CLOUDFLARED_PID" 2>/dev/null || break
+            code=$(curl -4 -s -o /dev/null -w '%{http_code}' --max-time 5 "$URL" || true)
             case "$code" in
-              2*|3*|4*|5*) echo "✓ Tunnel is reachable (HTTP $code)"; tunnel_ready=1; break ;;
+              2*|3*|4*)
+                echo "✓ Tunnel is reachable (HTTP $code)"; tunnel_ready=1; break ;;
+              5*)
+                [ "$code" != "530" ] && { echo "✓ Tunnel is reachable (HTTP $code)"; tunnel_ready=1; break; } ;;
             esac
-            echo "  waiting for DNS/connectivity... ($i/15)${code:+ code=$code}"
-            sleep 4
+            echo "  waiting for DNS/connectivity... ($i/20) code=${code:-000}"
+            sleep 3
           done
           if [ "$tunnel_ready" != "1" ]; then
-            echo "::error::トンネルURLに接続できませんでした"
-            cat cloudflared.log
-            docker logs chrome --tail 50 || true
-            exit 1
+            # ランナー内からのhairpin接続が失敗しても、cloudflaredがedge登録済みで
+            # ローカルoriginが応答していればブラウザ（外部）からは開けることがある
+            if kill -0 "$CLOUDFLARED_PID" 2>/dev/null \
+              && grep -q "Registered tunnel connection" cloudflared.log \
+              && curl -sf http://localhost:3000 >/dev/null 2>&1; then
+              echo "::warning::ランナー内からトンネルURLへ接続できませんでしたが、cloudflaredはedge登録済みのため続行します。ブラウザから開いてください。"
+            else
+              echo "::error::トンネルURLに接続できませんでした"
+              cat cloudflared.log
+              docker logs chrome --tail 50 || true
+              exit 1
+            fi
           fi
 
           # セッション維持: cloudflared が生きている間は終了しない。
