@@ -53,29 +53,7 @@ jobs:
             echo "No previous Chrome profile found; starting with an empty profile."
           fi
 
-      - name: Get Selkies release
-        id: selkies
-        run: |
-          version="$(curl -fsSL https://raw.githubusercontent.com/linuxserver/docker-baseimage-selkies/master/Dockerfile \
-            | sed -n 's/^ARG SELKIES_RELEASE=//p' \
-            | head -n 1)"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Could not determine the Selkies release from the baseimage Dockerfile." >&2
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Build Chrome with reduced touchpad scroll sensitivity
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          docker build \
-            --build-arg SELKIES_RELEASE="${{ steps.selkies.outputs.version }}" \
-            --secret id=github_token,env=GITHUB_TOKEN \
-            --file .github/docker/chrome-touchpad-scroll.Dockerfile \
-            --tag local/chrome-touchpad-scroll \
-            .
-
+      # カスタムビルド（旧trackpad感度パッチ）は廃止。公式イメージを直接pullして起動を高速化する
       - name: Start Docker
         id: start-chrome
         run: |
@@ -90,7 +68,7 @@ jobs:
             -e PGID="$(id -g)" \
             -e SELKIES_UI_TITLE="ホーム - Classroom" \
             -e CHROME_CLI="https://duckduckgo.com/" \
-            local/chrome-touchpad-scroll
+            ghcr.io/linuxserver/chrome:latest
 
       - name: Wait for selkies server & Start cloudflared tunnel
         id: tunnel
